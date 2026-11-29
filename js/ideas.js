@@ -1,4 +1,4 @@
-// Idées du jour : « Idées IA ou Atom » et « Idées Singulier » obligatoires, « Idées d'app » libres.
+// Idées du jour : « Idées IA ou Atom » et « Idées Singulier », une idée par jour chacune.
 // Une idée par jour et par flux. Rappel sur Ma journée toute la journée, et l'app se bloque à partir de 21 h
 // tant que les idées du jour ne sont pas saisies. La journée se termine à 4 h du matin (après minuit,
 // on est encore « hier »). On peut ajouter d'autres idées dans l'espace dédié : datées du jour, elles
@@ -18,11 +18,6 @@ export const STREAMS = {
     key: 'ideas-singulier.data.v1', space: 'ideasSing', icon: '🌟', title: 'Idées Singulier', short: 'Idée Singulier', lower: 'idée Singulier',
     today: 'Idée Singulier du jour',
     placeholder: 'Une idée pour Singulier : nouveau soin, offre, partenariat, marketing, expérience patient, recrutement, organisation…',
-  },
-  app: {
-    key: 'ideas-app.data.v1', space: 'ideasApp', icon: '📱', title: "Idées d'app", short: "Idée d'app", lower: "idée d'app",
-    today: "Idée d'app du jour", made: true, optional: true, // pas d'obligation quotidienne
-    placeholder: "Une app à créer : le problème, pour qui, l'écran principal, ce qu'elle fait en un geste…",
   },
 };
 // Flux obligatoires chaque jour (les idées d'app sont libres)

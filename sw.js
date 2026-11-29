@@ -1,6 +1,6 @@
 // Service worker : met l'app en cache pour qu'elle marche sans réseau.
 // Incrémente VERSION à chaque mise à jour des fichiers.
-const VERSION = 'muscu-v160';
+const VERSION = 'muscu-v161';
 const FILES = [
   './',
   './index.html',
@@ -20,7 +20,6 @@ const FILES = [
   './js/clinic.js',
   './js/ideas.js',
   './js/leads.js',
-  './js/fundraising.js',
   './js/force.js',
   './js/force-ui.js',
   './data/muscu-journal.txt',

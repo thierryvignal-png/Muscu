@@ -4,7 +4,6 @@ import * as clinic from './clinic.js';
 import * as ideas from './ideas.js';
 import * as leads from './leads.js';
 import * as force from './force-ui.js';
-import * as fundraising from './fundraising.js';
 import { formatNumberInputs } from './util.js';
 import * as goodnews from './goodnews.js';
 import * as goals from './goals.js';
@@ -1347,8 +1346,6 @@ spaceViews.goodnews = goodnews.view;
 spaceViews.clinique = clinic.view;
 spaceViews.ideas = () => ideas.view('ai');
 spaceViews.ideasSing = () => ideas.view('sing');
-spaceViews.ideasApp = () => ideas.view('app');
-spaceViews.fundraising = fundraising.view;
 // Objectifs de vie + suivi financier en bas
 spaceViews.goals = () => goals.view() + finance.view();
 function wrapSpace(handlers) {
@@ -1359,8 +1356,8 @@ function wrapSpace(handlers) {
     render();
   }]));
 }
-Object.assign(actions, wrapSpace(goodnews.actions), wrapSpace(goals.actions), wrapSpace(todo.actions), wrapSpace(esthetique.actions), wrapSpace(atom.actions), wrapSpace(finance.actions), wrapSpace(clinic.actions), wrapSpace(ideas.actions), wrapSpace(leads.actions), wrapSpace(fundraising.actions), wrapSpace(force.actions));
-Object.assign(forms, wrapSpace(goodnews.forms), wrapSpace(goals.forms), wrapSpace(todo.forms), wrapSpace(esthetique.forms), wrapSpace(atom.forms), wrapSpace(finance.forms), wrapSpace(clinic.forms), wrapSpace(ideas.forms), wrapSpace(fundraising.forms), wrapSpace(force.forms));
+Object.assign(actions, wrapSpace(goodnews.actions), wrapSpace(goals.actions), wrapSpace(todo.actions), wrapSpace(esthetique.actions), wrapSpace(atom.actions), wrapSpace(finance.actions), wrapSpace(clinic.actions), wrapSpace(ideas.actions), wrapSpace(leads.actions), wrapSpace(force.actions));
+Object.assign(forms, wrapSpace(goodnews.forms), wrapSpace(goals.forms), wrapSpace(todo.forms), wrapSpace(esthetique.forms), wrapSpace(atom.forms), wrapSpace(finance.forms), wrapSpace(clinic.forms), wrapSpace(ideas.forms), wrapSpace(force.forms));
 
 // ---------- Retour sur aujourd'hui ----------
 // L'app reste ouverte en arrière-plan sur l'iPhone : au changement de jour, et à chaque changement
@@ -1545,6 +1542,9 @@ if (!store.settings().dexaSeeded) {
     dexaSeeded: true,
   });
 }
+
+// Espaces « Idées d'app » et « Fundraising Singulier » supprimés : leurs données aussi
+try { localStorage.removeItem('ideas-app.data.v1'); localStorage.removeItem('fundraising.data.v1'); } catch {}
 
 const initial = location.hash.slice(1);
 if (views[initial]) current = initial;

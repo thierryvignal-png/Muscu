@@ -12,8 +12,6 @@ export const SPACES = [
   { key: 'clinique', icon: '🏥', name: 'Clinique Singulier', desc: 'Revenus, coûts par BU, résultat' },
   { key: 'ideas', icon: '💡', name: 'Idées IA ou Atom', desc: 'Une idée par jour, IA ou Atom' },
   { key: 'ideasSing', icon: '🌟', name: 'Idées Singulier', desc: 'Une idée par jour pour Singulier' },
-  { key: 'ideasApp', icon: '📱', name: "Idées d'app", desc: 'Idées d\'apps libres, cochées quand elles sont créées' },
-  { key: 'fundraising', icon: '💰', name: 'Fundraising Singulier', desc: 'Investisseurs et leveurs de fonds' },
 ];
 
 const SPACE_KEY = 'hub.space';
@@ -43,7 +41,7 @@ export function spaceSwitch(current) {
 }
 
 // À changer à chaque mise à jour (comme VERSION dans sw.js) : affiché en bas du menu
-export const APP_VERSION = 'v160';
+export const APP_VERSION = 'v161';
 
 export function spaceMenu(current) {
   return `
@@ -63,6 +61,6 @@ export function spaceMenu(current) {
 }
 
 // Clés de stockage des espaces autres que Muscu (pour la sauvegarde complète)
-export const SPACE_KEYS = ['todo.data.v1', 'atom.data.v1', 'goodnews.data.v1', 'goals.data.v1', 'finance.data.v1', 'esthetique.data.v1', CLINIC_KEY, 'ideas.data.v1', 'ideas-singulier.data.v1', 'ideas-app.data.v1', 'atom-leads.data.v1', 'fundraising.data.v1'];
+export const SPACE_KEYS = ['todo.data.v1', 'atom.data.v1', 'goodnews.data.v1', 'goals.data.v1', 'finance.data.v1', 'esthetique.data.v1', CLINIC_KEY, 'ideas.data.v1', 'ideas-singulier.data.v1', 'atom-leads.data.v1'];
 
 export const spaceViews = {};
