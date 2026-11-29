@@ -1248,3 +1248,16 @@ body.carnet .fx-weigh { padding: 12px; }
 .pipe-grid b { font-size: 34px; line-height: 1.1; }
 .pipe-grid span { font-weight: 600; }
 .pipe-grid small { color: var(--muted); font-size: 12px; }
+
+/* Simulateur Atom : barres du résultat mensuel sur 24 mois */
+.as-chart { display: block; width: 100%; height: auto; margin: 10px 0 12px; }
+.as-pos { fill: var(--good); }
+.as-neg { fill: var(--warn); opacity: .8; }
+.as-zero { stroke: var(--muted); stroke-width: 1; }
+.as-be { stroke: var(--text); stroke-width: 1; stroke-dasharray: 3 3; }
+.as-t { font-size: 10px; fill: var(--muted); }
+.as-t.strong { fill: var(--text); font-weight: 700; }
+.sim-big.good { color: var(--good); } .sim-big.warn { color: var(--warn); }
+.sim-line b.good, .sim-grid b.good, .sim-res b.good { color: var(--good); }
+.sim-line b.warn, .sim-grid b.warn, .sim-res b.warn { color: var(--warn); }
+.sim-grid small { font-size: 12px; color: var(--muted); font-weight: 400; }

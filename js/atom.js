@@ -150,10 +150,117 @@ if (typeof document !== 'undefined') {
   });
 }
 
+// ---------- Simulateur Atom (écran d'arrivée) ----------
+// Chaque mois : N studios vendus × (commission − CAC) + plus-value immo + cash-flow des baux − coûts fixes.
+// Une part des studios est prise à bail par Atom : chaque bail ajoute un cash-flow net mensuel, cumulatif (les lots s'empilent).
+const HORIZON = 24; // mois simulés
+const SIM = [
+  { k: 'deals', label: 'Studios vendus / mois', min: 0, max: 20, step: 1, fmt: (v) => fr(v) },
+  { k: 'fee', label: 'Commission / studio', min: 0, max: 15000, step: 100, fmt: (v) => `${fr(v)} €` },
+  { k: 'cac', label: 'CAC / studio', min: 0, max: 5000, step: 50, fmt: (v) => `${fr(v)} €`, hint: "Coût d'acquisition d'un client" },
+  { k: 'pct', label: '% pris à bail', min: 0, max: 100, step: 1, fmt: (v) => `${fr(v)} %` },
+  { k: 'cf', label: 'Cash-flow net / bail / mois', min: 0, max: 500, step: 5, fmt: (v) => `${fr(v)} €` },
+  { k: 'pv', label: 'Plus-value immo / mois', min: 0, max: 20000, step: 250, fmt: (v) => `${fr(v)} €`, hint: 'Opérations achat-revente' },
+  { k: 'fixed', label: 'Coûts fixes / mois', min: 0, max: 150000, step: 500, fmt: (v) => `${fr(v)} €` },
+  { k: 'stock', label: 'Baux déjà en portefeuille', min: 0, max: 200, step: 1, fmt: (v) => fr(v) },
+];
+const plSum = (d, kind) => d.deals.filter((x) => x.kind === kind).reduce((s, x) => s + (x.amount || 0), 0);
+const simDefaults = (d) => ({ deals: 3, fee: d.feeTx || 8900, cac: 1000, pct: 30, cf: 150, pv: 0, fixed: plSum(d, 'cost'), stock: 0 });
+const simOf = (d) => ({ ...simDefaults(d), ...(d.sim || {}) });
+export function simCalc(s, cash = null) {
+  const months = [];
+  let cum = cash ?? 0;
+  for (let m = 1; m <= HORIZON; m++) {
+    const leases = s.stock + s.deals * (s.pct / 100) * m; // baux en portefeuille à la fin du mois m
+    const tx = s.deals * (s.fee - s.cac);
+    const rent = leases * s.cf;
+    const res = tx + s.pv + rent - s.fixed;
+    cum += res;
+    months.push({ m, leases, tx, rent, res, cash: cum });
+  }
+  const be = months.find((x) => x.res >= 0);
+  // Mois de rentabilité sans aucune vente (seulement les baux) : baux nécessaires pour couvrir les coûts fixes
+  const leasesNeeded = s.cf ? Math.ceil(Math.max(0, s.fixed - s.pv) / s.cf) : null;
+  return { months, first: months[0], m12: months[11], m24: months[23], be: be ? be.m : null, leasesNeeded, low: months.reduce((a, x) => (x.cash < a.cash ? x : a), months[0]) };
+}
+const fillStyle = (min, max, v) => `--fill:${(((v - min) / (max - min || 1)) * 100).toFixed(1)}%`;
+const eur = (v) => `${v < 0 ? '−' : ''}${fr(Math.abs(Math.round(v)))} €`;
+const cls = (v) => (v > 0 ? 'good' : v < 0 ? 'warn' : '');
+function simChart(r) {
+  const W = 340, H = 150, T = 14, B = 118, L = 4, R = 336;
+  const vals = r.months.map((x) => x.res);
+  const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals) || 1;
+  const y = (v) => T + ((hi - v) / (hi - lo || 1)) * (B - T);
+  const bw = (R - L) / HORIZON;
+  const bars = r.months.map((x, i) => `<rect x="${(L + i * bw + 1).toFixed(1)}" y="${Math.min(y(x.res), y(0)).toFixed(1)}" width="${(bw - 2).toFixed(1)}" height="${Math.max(1, Math.abs(y(x.res) - y(0))).toFixed(1)}" rx="2" class="${x.res >= 0 ? 'as-pos' : 'as-neg'}"/>`).join('');
+  const lbl = [1, 6, 12, 18, 24].map((m) => `<text x="${(L + (m - 0.5) * bw).toFixed(1)}" y="${B + 14}" text-anchor="middle" class="as-t">M${m}</text>`).join('');
+  const be = r.be ? `<line x1="${(L + (r.be - 1) * bw).toFixed(1)}" x2="${(L + (r.be - 1) * bw).toFixed(1)}" y1="${T - 8}" y2="${B}" class="as-be"/><text x="${(L + (r.be - 1) * bw + 3).toFixed(1)}" y="${T - 1}" class="as-t strong">rentable M${r.be}</text>` : '';
+  return `<svg class="as-chart" viewBox="0 0 ${W} ${H}"><line x1="${L}" x2="${R}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" class="as-zero"/>${bars}${be}${lbl}</svg>`;
+}
+function simResult(d, s) {
+  const cash = d.cash?.amount ?? null;
+  const r = simCalc(s, cash);
+  const cell = (label, v, c = '') => `<div><span>${label}</span><b class="${c}">${v}</b></div>`;
+  return `
+    <span class="sim-k">Résultat mensuel Atom · ce mois-ci</span>
+    <b class="sim-big ${cls(r.first.res)}">${eur(r.first.res)}</b>
+    <div class="sim-line"><span>Dans 12 mois</span><b class="${cls(r.m12.res)}">${eur(r.m12.res)} / mois</b></div>
+    <div class="sim-line"><span>Dans 24 mois</span><b class="${cls(r.m24.res)}">${eur(r.m24.res)} / mois</b></div>
+    <div class="sim-res"><span>Résultat cumulé sur 12 mois</span><b class="${cls(r.months.slice(0, 12).reduce((a, x) => a + x.res, 0))}">${eur(r.months.slice(0, 12).reduce((a, x) => a + x.res, 0))}</b></div>
+    ${simChart(r)}
+    <div class="sim-grid">
+      ${cell('Commissions nettes / mois', eur(r.first.tx))}
+      ${cell('Baux pris / mois', fr(s.deals * (s.pct / 100), 1))}
+      ${cell('Baux à 12 mois', fr(r.m12.leases, 0))}
+      ${cell('Cash-flow baux à 12 mois', `${eur(r.m12.rent)}`)}
+      ${cell('Rentable au', r.be ? `mois ${r.be}` : 'pas sur 24 mois', r.be ? 'good' : 'warn')}
+      ${cell('Baux pour couvrir les coûts', r.leasesNeeded == null ? '–' : fr(r.leasesNeeded))}
+      ${cash != null ? cell('Trésorerie à 12 mois', eur(r.m12.cash), cls(r.m12.cash)) : ''}
+      ${cash != null ? cell('Point bas de trésorerie', `${eur(r.low.cash)} <small>M${r.low.m}</small>`, cls(r.low.cash)) : ''}
+    </div>`;
+}
+function simView(d) {
+  const s = simOf(d);
+  return `
+    <section class="card sim-card" data-asim-result>${simResult(d, s)}</section>
+    <section class="card sim-sliders">
+      ${SIM.map((x) => {
+        const v = s[x.k];
+        const lo = Math.min(x.min, v), hi = Math.max(x.max, v);
+        return `
+        <div class="tester-row sim-row">
+          <span>${x.label}</span>
+          <button class="tester-val" data-action="atom-sim-edit" data-k="${x.k}" data-asim-val="${x.k}">${x.fmt(v)}</button>
+          <input type="range" data-asim-k="${x.k}" min="${lo}" max="${hi}" step="${x.step}" value="${v}" style="${fillStyle(lo, hi, v)}">
+          ${x.hint ? `<small class="hint">${x.hint}</small>` : ''}
+        </div>`;
+      }).join('')}
+      <p class="hint">Touche un chiffre pour taper la valeur exacte. Tout reste enregistré sur ce téléphone.</p>
+      <button class="chip" data-action="atom-sim-fixed">↺ Coûts fixes = coûts mensuels plus bas (${fr(plSum(d, 'cost'))} €)</button>
+    </section>`;
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('input', (e) => {
+    const k = e.target.dataset?.asimK;
+    if (!k) return;
+    const d = load();
+    d.sim = { ...simOf(d), [k]: Number(e.target.value) };
+    save(d);
+    e.target.style.setProperty('--fill', `${(((e.target.value - e.target.min) / (e.target.max - e.target.min || 1)) * 100).toFixed(1)}%`);
+    const x = SIM.find((y) => y.k === k);
+    const val = document.querySelector(`[data-asim-val="${k}"]`);
+    if (val) val.textContent = x.fmt(d.sim[k]);
+    const box = document.querySelector('[data-asim-result]');
+    if (box) box.innerHTML = simResult(d, d.sim);
+  });
+}
+
 export function view() {
   const data = load();
   return `
     <header class="page-head"><h1>Atom</h1></header>
+    ${simView(data)}
+    <h2 class="section-title">💼 Chiffres réels</h2>
     ${cashCard(data.cash, 'atomCash')}
     ${PL.map((l) => plCard(data, l)).join('')}
     ${netCard(data.deals)}
@@ -217,6 +324,21 @@ export const forms = {
 };
 
 export const actions = {
+  'atom-sim-edit'(el) {
+    const x = SIM.find((y) => y.k === el.dataset.k);
+    const d = load();
+    const s = simOf(d);
+    const v = num(prompt(x.label, String(s[x.k]).replace('.', ',')));
+    if (v == null) return false;
+    d.sim = { ...s, [x.k]: v };
+    save(d);
+  },
+  'atom-sim-fixed'() {
+    const d = load();
+    d.sim = { ...simOf(d), fixed: plSum(d, 'cost') };
+    save(d);
+    return 'Coûts fixes repris des coûts mensuels';
+  },
   'atom-paste'(el) { pasting = el.dataset.kind || null; },
   'atom-edit'(el) { editing = el.dataset.id; },
   'atom-cancel'() { editing = null; },
