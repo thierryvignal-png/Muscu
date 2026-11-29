@@ -37,6 +37,14 @@ function fitTo100(d, keepId) {
   return true;
 }
 
+// Une fois : tout effacer (traitements et score de départ) pour refaire la roadmap de zéro
+export function resetOnce() {
+  const d = read(KEY, {});
+  if (d.resetV1) return false;
+  write(KEY, { base: null, items: [], resetV1: true, importedFromGoodnews: true, pointsV2: true, fixTretV1: true, fit100V1: true });
+  return true;
+}
+
 // Une fois : la roadmap actuelle (avec la subcision ajoutée) ramenée à 100 pile
 export function fitTo100Once() {
   const d = load();

@@ -1486,13 +1486,9 @@ document.addEventListener('change', (e) => {
   }
 });
 
-// Traitements esthétiques notés dans Good news → Roadmap esthétique (une seule fois)
-esthetique.importFromGoodnews();
-const estPoints = esthetique.applyEstimatedPointsV2();
-if (esthetique.fixTretRoutine()) setTimeout(() => toast('✨ Protocole Tret corrigé : +6 pts, doublon retiré'), 2600);
+// Roadmap esthétique remise à zéro (une seule fois, à la demande) : on repart d'une page blanche
+esthetique.resetOnce();
 if (clinic.devicesResetNotice()) setTimeout(() => toast('🏥 CA / jour devices remis à 2 000 € (l\'ancien calcul l\'avait gonflé)'), 1800);
-if (esthetique.fitTo100Once()) setTimeout(() => toast('✨ Roadmap ajustée : score final ramené à 100 pile'), 1200);
-if (estPoints) setTimeout(() => toast(`✨ Roadmap esthétique mise à jour : ${estPoints} notes, départ 50/100`), 600);
 
 // Premiers relevés Visbody (salle On Air), ajoutés une seule fois.
 // S'ils sont supprimés ensuite, ils ne reviennent pas.
