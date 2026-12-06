@@ -626,17 +626,71 @@ export function view() {
 
 
 
-function tresorView(d) {
+// Trésor : lignes libres, ressources (trésorerie, prêts) et besoins (travaux, ramp-up) ; solde = ressources − besoins
+const TRESO = [
+  { k: 'res', title: '💰 Ressources', hint: 'Trésorerie et lignes de prêt', ph: 'Nouvelle ressource (ex : Prêt 4)' },
+  { k: 'uses', title: '🏗️ Besoins', hint: 'Travaux, ramp-up…', ph: 'Nouveau besoin (ex : Équipement)' },
+];
+function tresoOf(d) {
+  if (!d.treso) {
+    // Première ouverture : reprend la trésorerie et le capex déjà saisis, ajoute les lignes à remplir
+    const L = (name, amount = null) => ({ id: uid(), name, amount });
+    d.treso = {
+      res: [L('Trésorerie actuelle', d.cash?.amount ?? null), L('Prêt 1'), L('Prêt 2'), L('Prêt 3')],
+      uses: [L('Fin des travaux actuels', d.capex?.amount ?? null), L('Travaux sous-sol'), L('Travaux mezzanine'), L('Ramp-up')],
+    };
+    save(d);
+  }
+  return d.treso;
+}
+const tSum = (list) => list.reduce((a, x) => a + (x.amount || 0), 0);
+function tresoNet(t) {
+  const n = tSum(t.res) - tSum(t.uses);
   return `
-    ${cashCard(d.cash, 'clinicCash')}
-    ${cashCard(d.capex, 'clinicCapex', { title: '🏗️ Capex restant', placeholder: 'Montant restant (€)', colored: false, sign: false })}
-    ${(() => {
-      // Solde disponible pour le ramp-up = trésorerie − capex restant
-      const cash = d.cash?.amount, capex = d.capex?.amount;
-      const left = cash == null ? null : cash - (capex || 0);
-      const cls = left == null ? '' : left >= 0 ? 'good' : 'warn';
-      return `<section class="card fin-net"><span>🚀 Solde pour le ramp-up</span><b class="${cls}">${euros(left)}</b></section>`;
-    })()}`;
+    <div class="treso-sum">
+      <div><span>Ressources</span><b>${euros(tSum(t.res))}</b></div>
+      <div><span>Besoins</span><b>−${euros(tSum(t.uses))}</b></div>
+    </div>
+    <div class="treso-net"><span>${n >= 0 ? '✓ Solde disponible' : '⚠️ Manque à financer'}</span><b class="${resCls(n)}">${euros(n)}</b></div>`;
+}
+function tresorView(d) {
+  const t = tresoOf(d);
+  return `
+    <section class="card treso-top" data-treso-net>${tresoNet(t)}</section>
+    ${TRESO.map((g) => `
+      <section class="card">
+        <h2>${g.title}</h2>
+        <p class="hint">${g.hint}</p>
+        ${t[g.k].map((x) => `
+          <div class="fin-row pl">
+            <input data-treso-line="name" data-g="${g.k}" data-id="${x.id}" value="${esc(x.name)}" autocomplete="off">
+            <input data-treso-line="amount" data-g="${g.k}" data-id="${x.id}" inputmode="decimal" value="${x.amount ?? ''}" placeholder="€" autocomplete="off">
+            <button type="button" class="icon-btn" data-action="clinic-treso-del" data-g="${g.k}" data-id="${x.id}" aria-label="Supprimer">✕</button>
+          </div>`).join('')}
+        <div class="deal-total"><span>Total</span><b data-treso-total="${g.k}">${euros(tSum(t[g.k]))}</b></div>
+        <form data-form="clinicTresoAdd" class="deal-add with-amount">
+          <input type="hidden" name="g" value="${g.k}">
+          <input name="name" required placeholder="${g.ph}" autocomplete="off">
+          <input name="amount" inputmode="decimal" placeholder="€" autocomplete="off">
+          <button class="primary" aria-label="Ajouter">＋</button>
+        </form>
+      </section>`).join('')}`;
+}
+// Saisie directe : enregistrée à la frappe, totaux et solde mis à jour sur place
+if (typeof document !== 'undefined') {
+  document.addEventListener('input', (e) => {
+    const f = e.target.dataset?.tresoLine;
+    if (!f) return;
+    const d = load();
+    const t = tresoOf(d);
+    const x = (t[e.target.dataset.g] || []).find((y) => y.id === e.target.dataset.id);
+    if (!x) return;
+    if (f === 'name') { if (e.target.value.trim()) x.name = e.target.value.trim(); } else x.amount = num(e.target.value);
+    save(d);
+    for (const g of TRESO) { const el = document.querySelector(`[data-treso-total="${g.k}"]`); if (el) el.textContent = euros(tSum(t[g.k])); }
+    const net = document.querySelector('[data-treso-net]');
+    if (net) net.innerHTML = tresoNet(t);
+  });
 }
 function costsView(d, m) {
   return `
@@ -1118,6 +1172,14 @@ export function recruitCard(head) {
 }
 
 export const forms = {
+  clinicTresoAdd(f) {
+    const name = (f.name || '').trim();
+    if (!name || !['res', 'uses'].includes(f.g)) return false;
+    const d = load();
+    tresoOf(d)[f.g].push({ id: uid(), name, amount: num(f.amount) });
+    save(d);
+    return 'Ajouté';
+  },
   clinicCapex(f) {
     const d = load();
     d.capex = { amount: num(f.cash), date: today() };
@@ -1198,6 +1260,13 @@ export const forms = {
 };
 
 export const actions = {
+  'clinic-treso-del'(el) {
+    if (!confirm('Supprimer cette ligne ?')) return false;
+    const d = load();
+    const t = tresoOf(d);
+    t[el.dataset.g] = t[el.dataset.g].filter((x) => x.id !== el.dataset.id);
+    save(d);
+  },
   'clinic-target'(el) {
     const d = load();
     const target = Number(el.dataset.v);

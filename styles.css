@@ -1268,3 +1268,10 @@ body.carnet .fx-weigh { padding: 12px; }
 .fx-goal-w > b small { font-size: .55em; color: var(--muted); }
 .fx-goal-w small { font-size: 14px; color: var(--muted); }
 .fx-goal-w .good { color: var(--fx-good); } .fx-goal-w .warn { color: var(--fx-bad); }
+
+/* Clinique · Trésor */
+.treso-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.treso-sum span, .treso-net span { display: block; font-size: 14px; color: var(--muted); }
+.treso-sum b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.treso-net { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.treso-net b { font-size: 34px; font-variant-numeric: tabular-nums; }
