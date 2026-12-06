@@ -689,13 +689,14 @@ function weightSeries(an) {
   }
   return [...Object.entries(est).map(([date, weight]) => ({ date, weight, est: true })), ...real].sort((a, b) => (a.date < b.date ? -1 : 1));
 }
-// Poids d'un bloc = moyenne des 3 dernières journées pesées du bloc (médiane de chaque jour) :
-// reflète où tu en es à la fin du bloc, quel que soit le nombre de pesées au début.
-const END_DAYS = 3;
-function endWeight(days) {
+// Poids d'un bloc = moyenne pondérée par la date : chaque journée pesée (médiane du jour) compte d'autant plus
+// qu'elle est proche de la fin du bloc (1er jour × 1, 42e jour × 42). Toutes les pesées comptent, mais la fin du
+// bloc pèse le plus : plus juste qu'une moyenne simple, moins brutal que les seules 3 dernières pesées.
+function endWeight(days, start) {
   if (!days.length) return null;
-  const last = [...days].sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-END_DAYS);
-  return last.reduce((s, m) => s + m.weight, 0) / last.length;
+  let sw = 0, sv = 0;
+  for (const m of days) { const w = F.diffDays(start, m.date) + 1; sw += w; sv += w * m.weight; }
+  return sv / sw;
 }
 function weightBlocks(an, series) {
   const n = Math.floor(F.diffDays(W_ANCHOR, an.today) / W_BLOCK);
@@ -708,7 +709,7 @@ function weightBlocks(an, series) {
     if (!days.length && !open) continue;
     const realDays = days.filter((d) => !d.est);
     const used = realDays.length ? realDays : days;
-    out.push({ n: b + 1, start, stop, days: used, open, est: !realDays.length && days.length > 0, real: realDays.length, avg: endWeight(used) });
+    out.push({ n: b + 1, start, stop, days: used, open, est: !realDays.length && days.length > 0, real: realDays.length, avg: endWeight(used, start) });
   }
   return out;
 }
@@ -747,26 +748,21 @@ function weightPage(an) {
         : `<div><b>${cur?.avg != null ? `${signedKg(cur.avg - last.avg)} kg` : '–'}</b><span>bloc ${cur?.n ?? ''} en cours, à ce jour</span></div>
           <div><b>${cur ? `${F.diffDays(an.today, cur.stop) + 1} jours` : '–'}</b><span>pour le battre, jusqu'au ${cur ? dShort(cur.stop) : ''}</span></div>`}</div>
     </section>` : '';
-  // Bloc en cours : deux repères distincts, ta cible personnelle et la moyenne du bloc précédent
-  const tg = settings().weightTarget || W_TARGET;
+  // Bloc en cours : objectif = finir plus léger que le bloc précédent
   let targetCard = '';
   if (cur && last) {
     const a = cur.avg;
-    const vsPrev = a == null ? '' : a < last.avg ? `<b class="good">↘ ${signedKg(a - last.avg)} kg</b> · baisse en vue` : `<b class="warn">↗ ${signedKg(a - last.avg)} kg</b> · au-dessus`;
-    const vsTarget = a == null ? '' : a > tg.hi + 1e-9 ? `encore ${kg2(a - tg.hi)} kg` : a < tg.lo - 1e-9 ? '<b class="good">✓ sous ta cible</b>' : '<b class="good">✓ dans ta cible</b>';
+    const gap = a == null ? null : a - last.avg;
+    const st = gap == null ? 'En attente de la première pesée'
+      : gap < 0 ? `<b class="good">✓ Objectif tenu</b> · marge ${kg2(-gap)} kg`
+        : `<b class="warn">Encore ${kg2(gap + 0.01)} kg</b> à perdre`;
     targetCard = `
       <section class="card fx-target">
         <div class="fx-card-head">${kicker(`◎ Bloc ${cur.n} · ${dShort(cur.start)} – ${dShort(cur.stop)}`)}<span class="fx-badge brass">En cours</span></div>
-        <div class="fx-target-mid"><div><span>Poids actuel (3 dernières pesées)</span><p class="fx-huge fx-target-v">${a == null ? '—' : kg2(a)} <small>kg</small></p></div>
+        <div class="fx-target-mid"><div><span>Poids du bloc à ce jour</span><p class="fx-huge fx-target-v">${a == null ? '—' : kg2(a)} <small>kg</small></p></div>
           <div class="fx-target-days"><b>${cur.real}</b><small>/${W_BLOCK} jours pesés</small></div></div>
-        <div class="fx-marks">
-          <div class="fx-mark-t"><span>🎯 Ta cible</span>${ui.wEdit ? `
-            <form data-form="forceTarget" class="fx-tedit"><input name="lo" inputmode="decimal" value="${n1(tg.lo)}"> à <input name="hi" inputmode="decimal" value="${n1(tg.hi)}"> <button class="primary">OK</button></form>`
-            : `<b>${n1(tg.lo)} à ${n1(tg.hi)} <small>kg</small></b><button class="fx-pen" data-action="force-wtarget" aria-label="Modifier la cible">✎</button>`}
-            <small>${a == null ? 'poids de fin de bloc' : vsTarget}</small></div>
-          <div class="fx-mark-p"><span>↔ Bloc ${last.n}</span><b>${kg2(last.avg)} <small>kg</small></b><small>${a == null ? 'à battre pour une baisse' : vsPrev}</small></div>
-        </div>
-        <p class="fx-blockfoot"><span>${a == null ? 'En attente de la première pesée' : 'La baisse se compte à la clôture'}</span><b>clôture le ${dShort(cur.stop)}</b></p>
+        <div class="fx-goal-w"><span>🎯 Objectif : passer sous le bloc ${last.n}</span><b>&lt; ${kg2(last.avg)} <small>kg</small></b><small>${st}</small></div>
+        <p class="fx-blockfoot"><span>La baisse se compte à la clôture</span><b>clôture le ${dShort(cur.stop)}</b></p>
       </section>`;
   }
   // Barres des blocs (le bloc en cours en dernier)
@@ -779,10 +775,12 @@ function weightPage(an) {
   const bwid = Math.min(30, (W - 16) / shown.length - 6);
   const gap = shown.length > 1 ? (W - 16 - shown.length * bwid) / (shown.length - 1) : 0;
   const withAvg = shown.filter((b) => b.avg != null);
-  const lo = Math.min(...withAvg.map((b) => b.avg), tg.lo) - 2;
+  const lo = Math.min(...withAvg.map((b) => b.avg)) - 2;
   const hi = Math.max(...withAvg.map((b) => b.avg)) + 0.5;
   const y = yOf(lo, hi, 116, 22);
-  const band = `<rect x="4" y="${y(tg.hi)}" width="${W - 8}" height="${Math.max(2, y(tg.lo) - y(tg.hi))}" class="fx-tband"/><line x1="4" x2="${W - 4}" y1="${y(tg.hi)}" y2="${y(tg.hi)}" class="fx-tline"/>`;
+  // Ligne laiton : le poids à battre (bloc précédent du bloc en cours)
+  const ref = cur && last ? last.avg : null;
+  const band = ref != null ? `<line x1="4" x2="${W - 4}" y1="${y(ref)}" y2="${y(ref)}" class="fx-tline"/>` : '';
   const bars = shown.map((b, i) => {
     const x = 8 + i * (bwid + gap);
     return `<g data-action="force-wb" data-i="${i}" class="fx-hit"><rect x="${x - 3}" y="4" width="${bwid + 6}" height="${H - 8}" rx="6" class="fx-wk-sel ${i === pick ? 'on' : ''}"/>
@@ -799,14 +797,14 @@ function weightPage(an) {
       <div class="fx-wk-nav"><button data-action="force-wb" data-i="${pick - 1}" ${pick ? '' : 'disabled'}>‹</button>
         <div><b>Bloc ${sel.n}${sel.open ? ' · en cours' : ''}</b><small>${dShort(sel.start)} – ${dShort(sel.stop)}</small></div>
         <button data-action="force-wb" data-i="${pick + 1}" ${pick < shown.length - 1 ? '' : 'disabled'}>›</button></div>
-      <div class="fx-stats3"><div><span>Fin de bloc</span><b>${sel.avg == null ? '—' : kg2(sel.avg)} <small>kg</small></b></div>
+      <div class="fx-stats3"><div><span>Poids du bloc</span><b>${sel.avg == null ? '—' : kg2(sel.avg)} <small>kg</small></b></div>
         <div><span>Écart bloc préc.</span><b class="${prevSel && sel.avg != null ? (sel.avg < prevSel.avg ? 'good' : 'warn') : ''}">${prevSel && sel.avg != null ? signedKg(sel.avg - prevSel.avg) : '—'} <small>${prevSel && sel.avg != null ? 'kg' : ''}</small></b></div>
         <div><span>Jours pesés</span><b>${sel.real}<small>/${W_BLOCK}</small></b></div></div>
       ${sel.open ? `<p class="hint">Provisoire jusqu'au ${dShort(sel.stop)} : la baisse ne compte qu'à la clôture.</p>` : ''}
       ${sel.est ? '<p class="hint">Bloc estimé : pas de pesée dans l\'app, poids repris des séances du journal.</p>' : ''}
       <button class="fx-more" data-action="force-wlist">📋 ${ui.wlist ? 'Masquer' : 'Voir'} ${list.length === 1 ? 'la pesée' : `les ${list.length} pesées`} du bloc ${ui.wlist ? '⌃' : '⌄'}</button>
       ${ui.wlist ? `<ul class="fx-miles">${list.map((r) => `<li><span>${dShort(r.date)}</span><b>${kg2(r.weight)} kg</b></li>`).join('')}</ul>` : ''}
-      <p class="hint">Bande dorée : ta cible ${n1(tg.lo)}–${n1(tg.hi)} kg. Poids d'un bloc = moyenne de ses 3 dernières journées pesées (médiane de chaque jour).</p>
+      <p class="hint">Ligne dorée : le poids à battre. Poids d'un bloc = moyenne de ses journées pesées, pondérée vers la fin du bloc (une journée compte d'autant plus qu'elle est tardive).</p>
     </section>` : '';
   // Où tu en es
   const real = series.filter((m) => !m.est);
@@ -915,7 +913,7 @@ function methodPage() {
       ${li('Poids du moment', 'moyenne des médianes de pesée à ± 3 jours de la séance, sinon interpolation entre deux pesées ; avant le 23 juin, 85 kg par hypothèse.')}
       ${li('Force relative', '1RM ÷ poids du moment, en moyenne sur 15 jours ; base 100 à la reprise du 6 août.')}
       ${li('Désentraînement', 'la force maximale tient environ 4 semaines sans entraînement puis baisse plus vite (Bosquet et al., 2013) : vert sous 14 jours, orange jusqu\'à 27, rouge à partir de 28.')}
-      ${li('Poids', 'blocs fixes de 6 semaines, sans chevauchement : bloc 1 du 23 mai au 3 juil., bloc 2 du 4 juil. au 14 août, bloc 3 du 15 août au 25 sept., bloc 4 du 26 sept. au 6 nov., bloc 5 du 7 nov. au 18 déc. Plusieurs pesées le même jour : la médiane du jour. Poids d\'un bloc = moyenne de ses 3 dernières journées pesées (médiane de chaque jour), pour refléter le poids à la fin du bloc. Une baisse se compte à la clôture d\'un bloc, en comparant ces poids avant arrondi.')}
+      ${li('Poids', 'blocs fixes de 6 semaines, sans chevauchement : bloc 1 du 23 mai au 3 juil., bloc 2 du 4 juil. au 14 août, bloc 3 du 15 août au 25 sept., bloc 4 du 26 sept. au 6 nov., bloc 5 du 7 nov. au 18 déc. Plusieurs pesées le même jour : la médiane du jour. Poids d\'un bloc = moyenne de ses journées pesées (médiane de chaque jour), pondérée par la date : le 1er jour compte × 1, le 42e × 42. Objectif : finir chaque bloc plus léger que le précédent. Une baisse se compte à la clôture d\'un bloc, en comparant ces poids avant arrondi.')}
     </ul><p class="hint">Sources : strengthlevel.com (barèmes hommes en kg : squat, incline dumbbell bench press, romanian deadlift, chin ups) ; stronger by science (désentraînement).</p></section>`;
 }
 
