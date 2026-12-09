@@ -93,6 +93,30 @@ function listCard(data, { kind, title, placeholder, hint }) {
     </section>`;
 }
 
+// Carte « Mes deals Atom » pour Ma journée : chaque liste avec ses deals, leur montant et le total
+export function todayCard() {
+  const data = load();
+  const groups = LISTS.filter((l) => hasValue(l.kind)).map((l) => {
+    const def = feeFor(data, l.kind);
+    const list = data.deals.filter((d) => d.kind === l.kind).map((d) => ({ name: d.name, v: valueOf(d, def) || 0 }));
+    return { ...l, list, total: list.reduce((s, x) => s + x.v, 0) };
+  }).filter((g) => g.list.length);
+  const all = groups.reduce((s, g) => s + g.total, 0);
+  const n = groups.reduce((s, g) => s + g.list.length, 0);
+  return `
+    <section class="card day-deals">
+      <div class="j-head"><h2>⚛️ Mes deals Atom</h2><button class="chip" data-action="space" data-space="atom">Atom ›</button></div>
+      ${n ? `
+        <div class="dd-total"><b>${euros(all)}</b><span>${n} deal${n > 1 ? 's' : ''} en cours</span></div>
+        ${groups.map((g) => `
+          <div class="dd-group">
+            <div class="dd-head"><span>${g.title}</span><b>${euros(g.total)}</b></div>
+            <ul class="dd-list">${g.list.map((x) => `<li><span>${esc(x.name)}</span><b>${euros(x.v)}</b></li>`).join('')}</ul>
+          </div>`).join('')}`
+        : '<p class="hint">Aucun deal pour l\'instant : ajoute-les dans Atom.</p>'}
+    </section>`;
+}
+
 // Revenus / coûts : chaque ligne est directement modifiable (nom et montant)
 const plTotal = (deals, kind) => deals.filter((d) => d.kind === kind).reduce((s, d) => s + (d.amount || 0), 0);
 

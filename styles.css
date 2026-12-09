@@ -1275,3 +1275,15 @@ body.carnet .fx-weigh { padding: 12px; }
 .treso-sum b { font-size: 20px; font-variant-numeric: tabular-nums; }
 .treso-net { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .treso-net b { font-size: 34px; font-variant-numeric: tabular-nums; }
+
+/* Ma journée : deals Atom */
+.day-deals { border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.dd-total { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 8px; }
+.dd-total b { font-size: 34px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.dd-total span { color: var(--muted); }
+.dd-group { padding-top: 10px; border-top: 1px solid var(--line); margin-top: 8px; }
+.dd-head { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 4px; }
+.dd-list { list-style: none; margin: 0; padding: 0; }
+.dd-list li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 15px; }
+.dd-list li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-list li b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }

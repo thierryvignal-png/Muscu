@@ -1266,6 +1266,11 @@ function journeeView() {
     <header class="page-head"><h1>Ma journée</h1><p>${new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</p></header>
     ${ideas.todayCard()}
     ${leads.todayCard()}
+    ${atom.todayCard()}
+    <section class="card">
+      ${head(`✅ À faire aujourd'hui${tasks.length ? ` <small class="hint">${tasks.length}</small>` : ''}`, 'todo')}
+      ${tasks.length ? `<ul class="task-list">${tasks.slice(0, 8).map((x) => todo.row(x, true)).join('')}</ul>${tasks.length > 8 ? `<p class="hint">+ ${tasks.length - 8} autres</p>` : ''}` : '<p class="hint">Rien de prévu aujourd\'hui 🙌</p>'}
+    </section>
     ${quickActions()}
 
     <section class="card j-muscu">
@@ -1312,10 +1317,9 @@ function journeeView() {
       </div>
     </section>
 
-    <section class="card">
-      ${head(`✅ À faire aujourd'hui${tasks.length ? ` <small class="hint">${tasks.length}</small>` : ''}`, 'todo')}
-      ${tasks.length ? `<ul class="task-list">${tasks.slice(0, 8).map((x) => todo.row(x, true)).join('')}</ul>${tasks.length > 8 ? `<p class="hint">+ ${tasks.length - 8} autres</p>` : ''}` : '<p class="hint">Rien de prévu aujourd\'hui 🙌</p>'}
-    </section>
+
+
+    ${clinic.recruitCard(head)}
 
     <section class="card">
       ${head('🎉 Good news à venir', 'goodnews')}
@@ -1325,8 +1329,6 @@ function journeeView() {
           <span class="gn-badge ${it.badge.cls}">${it.badge.label}</span></li>`).join('')}</ul>`
         : '<p class="hint">Ajoute ce qui t\'attend de cool.</p>'}
     </section>
-
-    ${clinic.recruitCard(head)}
 
     ${es.hasBase || es.next ? `<section class="card">
       ${head('✨ Roadmap esthétique', 'esthetique')}
