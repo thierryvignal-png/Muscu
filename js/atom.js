@@ -55,12 +55,13 @@ function row(d, def) {
       </li>`;
   }
   return `
-    <li class="deal-row" data-action="atom-edit" data-id="${d.id}">
+    <li class="deal-row ${d.mine ? 'mine' : ''}" data-action="atom-edit" data-id="${d.id}">
       <div><b>${esc(d.name)}</b>${d.next ? `<small>→ ${esc(d.next)}</small>` : ''}</div>
       ${hasValue(d.kind) ? (() => {
         const v = valueOf(d, def);
         return v == null ? '<span class="hint">– €</span>' : `<span class="deal-value ${d.amount == null ? 'is-default' : ''}">${euros(v)}</span>`;
       })() : ''}
+      ${hasValue(d.kind) ? `<button class="icon-btn deal-mine ${d.mine ? 'on' : ''}" data-action="atom-mine" data-id="${d.id}" aria-label="${d.mine ? 'À moi' : 'Marquer comme à moi'}">${d.mine ? '★' : '☆'}</button>` : ''}
       <button class="icon-btn deal-del" data-action="atom-quick-del" data-id="${d.id}" aria-label="Supprimer">✕</button>
     </li>`;
 }
@@ -74,9 +75,11 @@ function listCard(data, { kind, title, placeholder, hint }) {
     <section class="card">
       <h2>${title} <small class="hint">${list.length || ''}</small></h2>
       ${hint ? `<p class="hint">${hint}</p>` : ''}
+      ${hasValue(kind) && list.length && !data.deals.some((d) => d.mine) ? '<p class="hint">Touche ☆ pour marquer tes deals : ce sont eux qui s\'affichent sur Ma journée.</p>' : ''}
       ${undo?.deal.kind === kind ? `<button class="chip deal-undo" data-action="atom-undo">↩︎ Remettre « ${esc(undo.deal.name)} »</button>` : ''}
       ${list.length ? `<ul class="deal-list">${list.map((d) => row(d, def)).join('')}</ul>` : ''}
-      ${hasValue(kind) && list.length ? `<div class="deal-total"><span>Total · ${list.length} deal${list.length > 1 ? 's' : ''}</span><b>${euros(total)}</b></div>${kind === 'tx' ? `<div class="deal-total sub"><span>÷ ${TX_MONTHS} · encaissable par mois</span><b>${euros(Math.round(total / TX_MONTHS))}</b></div>` : ''}` : ''}
+      ${hasValue(kind) && list.some((d) => d.mine) ? (() => { const m = list.filter((d) => d.mine); return `<div class="deal-total mine"><span>★ À moi · ${m.length} deal${m.length > 1 ? 's' : ''}</span><b>${euros(m.reduce((s, d) => s + (valueOf(d, def) || 0), 0))}</b></div>`; })() : ''}
+      ${hasValue(kind) && list.length ? `<div class="deal-total${list.some((d) => d.mine) ? ' sub' : ''}"><span>Total · ${list.length} deal${list.length > 1 ? 's' : ''}</span><b>${euros(total)}</b></div>${kind === 'tx' ? `<div class="deal-total sub"><span>÷ ${TX_MONTHS} · encaissable par mois</span><b>${euros(Math.round(total / TX_MONTHS))}</b></div>` : ''}` : ''}
       <form data-form="atomDeal" class="deal-add">
         <input type="hidden" name="kind" value="${kind}">
         <input name="name" required placeholder="${placeholder}" autocomplete="off">
@@ -100,14 +103,14 @@ export function todayCard() {
   const data = load();
   const groups = LISTS.filter((l) => hasValue(l.kind)).map((l) => {
     const def = feeFor(data, l.kind);
-    const list = data.deals.filter((d) => d.kind === l.kind).map((d) => ({ name: d.name, v: valueOf(d, def) || 0 }));
+    const list = data.deals.filter((d) => d.kind === l.kind && d.mine).map((d) => ({ name: d.name, v: valueOf(d, def) || 0 }));
     return { ...l, list, total: list.reduce((s, x) => s + x.v, 0) };
   }).filter((g) => g.list.length);
   const all = groups.reduce((s, g) => s + g.total, 0);
   const n = groups.reduce((s, g) => s + g.list.length, 0);
   return `
     <section class="card day-deals">
-      <div class="j-head"><h2>⚛️ Mes deals Atom</h2><button class="chip" data-action="space" data-space="atom">Atom ›</button></div>
+      <div class="j-head"><h2>⚛️ Mes deals Atom ★</h2><button class="chip" data-action="space" data-space="atom">Atom ›</button></div>
       ${n ? `
         <div class="dd-total"><b>${euros(all)}</b><span>${n} deal${n > 1 ? 's' : ''} en cours</span></div>
         ${groups.map((g) => `
@@ -115,7 +118,7 @@ export function todayCard() {
             <div class="dd-head"><span>${g.title}</span><b>${euros(g.total)}</b></div>
             <ul class="dd-list">${g.list.map((x) => `<li><span>${esc(x.name)}</span><b>${euros(x.v)}</b></li>`).join('')}</ul>
           </div>`).join('')}`
-        : '<p class="hint">Aucun deal pour l\'instant : ajoute-les dans Atom.</p>'}
+        : '<p class="hint">Aucun deal marqué à toi : dans Atom, touche ☆ à côté de tes deals.</p>'}
     </section>`;
 }
 
@@ -423,6 +426,13 @@ export const actions = {
   'atom-edit'(el) { editing = el.dataset.id; },
   'atom-cancel'() { editing = null; },
   // Suppression en un geste (sans confirmation), annulable avec « Remettre »
+  'atom-mine'(el) {
+    const d = load();
+    const x = d.deals.find((y) => y.id === el.dataset.id);
+    if (!x) return false;
+    x.mine = !x.mine;
+    save(d);
+  },
   'atom-quick-del'(el) {
     const d = load();
     const i = d.deals.findIndex((x) => x.id === el.dataset.id);

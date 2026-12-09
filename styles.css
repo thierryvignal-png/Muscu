@@ -1290,3 +1290,8 @@ body.carnet .fx-weigh { padding: 12px; }
 
 .deal-row .deal-del { width: 40px; height: 40px; flex: none; color: var(--muted); font-size: 16px; }
 .deal-undo { margin-bottom: 6px; }
+
+.deal-row .deal-mine { width: 40px; height: 40px; flex: none; color: var(--muted); font-size: 20px; }
+.deal-row .deal-mine.on { color: #f5b301; }
+.deal-row.mine b { color: var(--text); }
+.deal-total.mine b, .deal-total.mine span { color: #f5b301; }
