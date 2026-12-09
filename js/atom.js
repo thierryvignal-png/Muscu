@@ -29,6 +29,7 @@ const LISTS = [
 ];
 
 let editing = null;
+let undo = null; // dernier deal supprimé d'un geste (pour « Annuler »)
 let pasting = null; // liste en cours de collage
 
 const hasValue = (kind) => kind !== 'proj';
@@ -60,7 +61,7 @@ function row(d, def) {
         const v = valueOf(d, def);
         return v == null ? '<span class="hint">– €</span>' : `<span class="deal-value ${d.amount == null ? 'is-default' : ''}">${euros(v)}</span>`;
       })() : ''}
-      <span class="hint">✎</span>
+      <button class="icon-btn deal-del" data-action="atom-quick-del" data-id="${d.id}" aria-label="Supprimer">✕</button>
     </li>`;
 }
 
@@ -73,6 +74,7 @@ function listCard(data, { kind, title, placeholder, hint }) {
     <section class="card">
       <h2>${title} <small class="hint">${list.length || ''}</small></h2>
       ${hint ? `<p class="hint">${hint}</p>` : ''}
+      ${undo?.deal.kind === kind ? `<button class="chip deal-undo" data-action="atom-undo">↩︎ Remettre « ${esc(undo.deal.name)} »</button>` : ''}
       ${list.length ? `<ul class="deal-list">${list.map((d) => row(d, def)).join('')}</ul>` : ''}
       ${hasValue(kind) && list.length ? `<div class="deal-total"><span>Total · ${list.length} deal${list.length > 1 ? 's' : ''}</span><b>${euros(total)}</b></div>${kind === 'tx' ? `<div class="deal-total sub"><span>÷ ${TX_MONTHS} · encaissable par mois</span><b>${euros(Math.round(total / TX_MONTHS))}</b></div>` : ''}` : ''}
       <form data-form="atomDeal" class="deal-add">
@@ -420,6 +422,23 @@ export const actions = {
   'atom-paste'(el) { pasting = el.dataset.kind || null; },
   'atom-edit'(el) { editing = el.dataset.id; },
   'atom-cancel'() { editing = null; },
+  // Suppression en un geste (sans confirmation), annulable avec « Remettre »
+  'atom-quick-del'(el) {
+    const d = load();
+    const i = d.deals.findIndex((x) => x.id === el.dataset.id);
+    if (i < 0) return false;
+    undo = { deal: d.deals[i], i };
+    d.deals.splice(i, 1);
+    editing = null;
+    save(d);
+  },
+  'atom-undo'() {
+    if (!undo) return false;
+    const d = load();
+    d.deals.splice(Math.min(undo.i, d.deals.length), 0, undo.deal);
+    undo = null;
+    save(d);
+  },
   'atom-delete'(el) {
     if (!confirm('Supprimer cette ligne ?')) return false;
     const d = load();
