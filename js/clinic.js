@@ -448,7 +448,8 @@ if (typeof document !== 'undefined') {
 // ---------- Simulateur mensuel / annuel (curseurs) : écran d'ouverture de l'espace ----------
 // CA mensuel = bureaux occupés × heures / jour × jours ouvrés × CA médecin / heure × take-rate + devices / jour × jours ouvrés.
 // Valeurs de départ neutres (ou tirées de ton modèle) : touche un chiffre pour taper le tien, il reste enregistré.
-const ETP_HOURS = 151.67; // heures / mois d'un temps plein (35 h)
+// ETP médecin = 200 jours / an × heures par jour d'un médecin (les remplaçants prennent le relais sur l'amplitude du bureau)
+const ETP_DAYS = 200;
 const SIM = [
   { k: 'offices', label: 'Bureaux occupés', min: 0, max: 20, step: 1, fmt: (v) => fr(v) },
   { k: 'hours', label: 'Heures / jour / bureau', min: 4, max: 12, step: 0.5, fmt: (v) => `${fr(v, v % 1 ? 1 : 0)} h` },
@@ -457,12 +458,13 @@ const SIM = [
   { k: 'devices', label: 'CA devices / jour', min: 0, max: 5000, step: 50, fmt: (v) => `${fr(v)} €`, hint: 'Part revenant à Singulier, après rétrocession' },
   { k: 'days', label: 'Jours ouvrés / mois', min: 15, max: 31, step: 1, fmt: (v) => `${fr(v)} j` },
   { k: 'costs', label: 'Coûts fixes annuels', min: 0, max: 3000000, step: 10000, fmt: (v) => `${fr(Math.round(v / 1000))} k€`, big: true },
+  { k: 'docHours', label: "Heures / jour d'un médecin", min: 4, max: 12, step: 0.5, fmt: (v) => `${fr(v, v % 1 ? 1 : 0)} h`, hint: '1 ETP = 200 jours / an à ce rythme ; les remplas couvrent le reste de l\'amplitude' },
   { k: 'surface', label: 'Surface', min: 50, max: 1500, step: 10, fmt: (v) => `${fr(v)} m²` },
 ];
 function simDefaults(d) {
   const occ = Math.round(REVENUES.filter((r) => r.offices).reduce((s, r) => s + (d.rev[r.key].count || 0) * ((d.rev[r.key].to || 0) / 100), 0));
   const costs = fixedCosts(d);
-  return { offices: occ || 6, hours: 8, rate: 150, take: 30, devices: 500, days: d.days ? Math.min(31, Math.round(d.days / 12)) : 22, costs: costs ? Math.round(costs / 10000) * 10000 : 800000, surface: 300 };
+  return { docHours: 8, offices: occ || 6, hours: 8, rate: 150, take: 30, devices: 500, days: d.days ? Math.min(31, Math.round(d.days / 12)) : 22, costs: costs ? Math.round(costs / 10000) * 10000 : 800000, surface: 300 };
 }
 const simOf = (d) => ({ ...simDefaults(d), ...(d.sim || {}) });
 export function simCalc(s) {
@@ -472,7 +474,7 @@ export function simCalc(s) {
   const month = doctors + devices;
   const year = month * 12;
   const res = year - s.costs;
-  return { hoursMonth, doctors, devices, month, year, res, perDay: s.days ? month / s.days : 0, perHour: s.days && s.hours ? month / s.days / s.hours : 0, perM2: s.surface ? year / s.surface : 0, etp: hoursMonth / ETP_HOURS };
+  return { hoursMonth, doctors, devices, month, year, res, perDay: s.days ? month / s.days : 0, perHour: s.days && s.hours ? month / s.days / s.hours : 0, perM2: s.surface ? year / s.surface : 0, etp: hoursMonth / ((ETP_DAYS * (s.docHours || 8)) / 12) };
 }
 // ETP du pipe de médecins : brut (jours / sem ÷ 5) et pondéré par le statut
 const pipeEtp = (d) => ({
@@ -494,7 +496,7 @@ function simResult(d, s) {
       ${cell('CA / jour', euros(r.perDay))}
       ${cell("CA / heure d'ouverture", euros(r.perHour))}
       ${cell('CA / m² / an', euros(r.perM2))}
-      ${cell('ETP médecins', fr(r.etp, r.etp < 10 ? 1 : 0))}
+      ${cell('ETP médecins', fr(r.etp, 1))}
       ${cell('Part médecins / mois', euros(r.doctors))}
       ${cell('Part devices / mois', euros(r.devices))}
       ${cell('Heures facturées / mois', `${fr(r.hoursMonth)} h`)}
